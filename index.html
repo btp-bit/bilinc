@@ -152,6 +152,7 @@ button{font:inherit;cursor:pointer}
 .counts div{background:rgba(4,14,52,.5);border-radius:14px;padding:12px 14px}
 .counts b{display:block;font-size:30px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.1}
 .counts span{color:var(--mut);font-weight:700;font-size:13px}
+.counts label{display:block}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .chip{min-height:44px;min-width:56px;padding:6px 14px;border-radius:99px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font-weight:800}
 .chip.sel{background:var(--red);border-color:var(--red)}
@@ -193,6 +194,15 @@ button{font:inherit;cursor:pointer}
       </div>
       <div class="chips" id="p-chips"></div>
       <div class="lnk">Ekran adresi: <code id="p-elink"></code></div>
+    </div>
+    <div class="pc-card">
+      <h2>SİSTEM TESTİ (YÜK TESTİ)</h2>
+      <p class="note" style="margin:0 0 10px">Sanal katılımcılar gerçek sisteme oy gönderir; yazma hızı, süreler, sonuç doğruluğu ve güvenlik kuralları ölçülür. Test ayrı bir oturumda yapılır, gerçek oyları etkilemez. Test sırasında sunum ekranını başka bir cihazda açık tutun.</p>
+      <div class="counts" style="margin-bottom:10px"><label><span>Katılımcı sayısı</span><input class="fld" id="lt-n" type="number" inputmode="numeric" value="500" min="10" max="1000" style="margin:4px 0 0"></label><label><span>Yayılma süresi (sn)</span><input class="fld" id="lt-r" type="number" inputmode="numeric" value="30" min="1" max="120" style="margin:4px 0 0"></label></div>
+      <div class="btns"><button class="pb go" id="lt-go" style="grid-column:1/-1">Yük testini başlat</button></div>
+      <div id="lt-prog" class="note"></div>
+      <pre id="lt-out" hidden style="white-space:pre-wrap;background:rgba(0,0,0,.35);border-radius:12px;padding:12px;font:600 12.5px/1.5 ui-monospace,Menlo,monospace;margin:10px 0 0;color:#e8eefc"></pre>
+      <div class="btns" style="margin-top:10px"><button class="pb" id="lt-copy" hidden style="grid-column:1/-1">Raporu kopyala</button></div>
     </div>
     <div class="pc-card">
       <h2>OTURUM</h2>
@@ -2561,7 +2571,7 @@ function demoStore() {
     onConfig(f) { cbs.cfg.push(f); setTimeout(() => f(mem.cfg)); return () => {}; },
     async setConfig(p) { mem.cfg = Object.assign({}, mem.cfg, p); save(); },
     onResponses(s, f) { const e = [s, f]; cbs.res.push(e); setTimeout(() => f(mem.res.filter(r => r.session === s))); return () => { cbs.res.splice(cbs.res.indexOf(e), 1); }; },
-    async submit(s, ph, a, dev) { const id = s + "_" + ph + "_" + dev; if (mem.res.some(r => r.id === id)) throw { code: "exists" }; if (mem.cfg.phase !== ph) throw { code: "closed" }; mem.res.push({ id, session: s, phase: ph, a }); save(); },
+    async submit(s, ph, a, dev) { const id = s + "_" + ph + "_" + dev; if (mem.res.some(r => r.id === id)) throw { code: "exists" }; if (mem.cfg.phase !== ph || mem.cfg.session !== s) throw { code: "closed" }; const qs = SURVEYS[ph].qs; if (!Array.isArray(a) || a.length !== qs.length || a.some((v, i) => !(Number.isInteger(v) && v >= 0 && v < nOpts(qs[i])))) throw { code: "invalid" }; mem.res.push({ id, session: s, phase: ph, a }); save(); },
     onAuth(f) { setTimeout(() => f({ email: "demo" })); },
     async login() {}, async logout() {},
     async fake(s, ph) { const sv = SURVEYS[ph]; for (let i = 0; i < 40; i++) mem.res.push({ id: "f" + Math.random(), session: s, phase: ph, a: sv.qs.map(q => { const n = nOpts(q); return Math.min(n - 1, Math.floor(Math.random() ** (1 + i % 3 * .5) * n)); }) }); save(); },
@@ -2793,6 +2803,100 @@ $("p-form").addEventListener("submit", async e => {
   const u = $("p-mail").value.trim().toLowerCase();
   try { await store.login(u.includes("@") ? u : u + "@" + ADMIN_DOMAIN, $("p-pass").value); } catch (er) { $("p-err").textContent = "Giriş başarısız. Kullanıcı adı veya şifreyi kontrol edin."; }
 });
+// Ani oy yağmurunda ekranı en fazla saniyede ~4 kez yeniden çiz (akıcılık için)
+let renderTimer = null, lastRender = 0;
+function scheduleRender() {
+  if (renderTimer) return;
+  const wait = Math.max(0, 250 - (performance.now() - lastRender));
+  renderTimer = setTimeout(() => { renderTimer = null; lastRender = performance.now(); if (view() === "ekran") renderScreen(); if (view() === "panel") renderPanel(); }, wait);
+}
+
+// ================== YÜK TESTİ ==================
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function waitFor(fn, ms) { const t = performance.now(); while (performance.now() - t < ms) { if (fn()) return performance.now() - t; await sleep(100); } return -1; }
+const q = (arr, p) => { if (!arr.length) return 0; const s = arr.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
+const ms = v => Math.round(v).toLocaleString("tr-TR") + " ms";
+let ltArm = 0, ltRunning = false;
+$("lt-go").addEventListener("click", async () => {
+  const b = $("lt-go");
+  if (ltRunning) return;
+  if (Date.now() - ltArm > 4000) { ltArm = Date.now(); b.textContent = "Onaylamak için tekrar dokunun"; setTimeout(() => { if (!ltRunning) b.textContent = "Yük testini başlat"; }, 4000); return; }
+  ltArm = 0; ltRunning = true; b.disabled = true; b.textContent = "Test sürüyor…";
+  try { await runLoadTest(); } catch (e) { $("lt-prog").textContent = "Test yarıda kaldı: " + (e && (e.code || e.message) || e); }
+  ltRunning = false; b.disabled = false; b.textContent = "Yük testini başlat";
+});
+$("lt-copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText($("lt-out").textContent); $("lt-copy").textContent = "Kopyalandı ✓"; } catch (e) { $("lt-copy").textContent = "Kopyalanamadı, metni elle seçin"; } setTimeout(() => $("lt-copy").textContent = "Raporu kopyala", 2500); });
+async function runLoadTest() {
+  const N = Math.max(10, Math.min(1000, Math.round(+$("lt-n").value || 500)));
+  const ramp = Math.max(1, Math.min(120, +$("lt-r").value || 30));
+  const P = $("lt-prog"), out = $("lt-out"); out.hidden = true; $("lt-copy").hidden = true;
+  const started = new Date(), sess = "test-" + Date.now().toString(36);
+  P.textContent = "Test oturumu açılıyor…";
+  await store.setConfig({ session: sess, phase: "acilis", screen: { mode: "acilis", q: "all" } });
+  if (await waitFor(() => curCfg.session === sess && curCfg.phase === "acilis", 15000) < 0) throw { message: "Oturum açılamadı" };
+  const sv = SURVEYS.acilis, exp = sv.qs.map(qq => new Array(nOpts(qq)).fill(0));
+  const lat = [], errs = {}, doneAt = []; let ok = 0, done = 0;
+  const t0 = performance.now();
+  await Promise.all(Array.from({ length: N }, (_, i) => new Promise(res => setTimeout(async () => {
+    const a = sv.qs.map(qq => Math.floor(Math.random() * nOpts(qq)));
+    const dev = "lt" + i + "x" + Math.random().toString(36).slice(2, 10);
+    const s0 = performance.now();
+    try { await store.submit(sess, "acilis", a, dev); ok++; lat.push(performance.now() - s0); a.forEach((v, qi) => exp[qi][v]++); }
+    catch (e) { const c = (e && e.code) || "bilinmeyen"; errs[c] = (errs[c] || 0) + 1; }
+    done++; doneAt.push(performance.now() - t0);
+    if (done % 10 === 0 || done === N) P.textContent = "Gönderilen: " + done + " / " + N + " · başarılı: " + ok;
+    res();
+  }, Math.random() * ramp * 1000))));
+  const total = performance.now() - t0;
+  P.textContent = "Sonuçların doğruluğu kontrol ediliyor…";
+  const seen = await waitFor(() => RES.filter(r => r.phase === "acilis").length >= ok, 30000);
+  const got = tally("acilis").qs, correct = JSON.stringify(got) === JSON.stringify(exp);
+  const buckets = {}; doneAt.forEach(t => { const k = Math.floor(t / 1000); buckets[k] = (buckets[k] || 0) + 1; });
+  const peak = Math.max(0, ...Object.values(buckets));
+  P.textContent = "Güvenlik kuralları sınanıyor…";
+  const rejects = async fn => { try { await fn(); return false; } catch (e) { return true; } };
+  const dupDev = "dup" + Math.random().toString(36).slice(2, 8);
+  let dupOk = false; try { await store.submit(sess, "acilis", sv.qs.map(() => 0), dupDev); dupOk = await rejects(() => store.submit(sess, "acilis", sv.qs.map(() => 0), dupDev)); } catch (e) {}
+  const badOk = await rejects(() => store.submit(sess, "acilis", sv.qs.map(() => 9), "bad" + Math.random().toString(36).slice(2, 8)));
+  const lenOk = await rejects(() => store.submit(sess, "acilis", [0, 0], "len" + Math.random().toString(36).slice(2, 8)));
+  await store.setConfig({ phase: "kapali" }); await waitFor(() => curCfg.phase === "kapali", 15000);
+  const closedOk = await rejects(() => store.submit(sess, "acilis", sv.qs.map(() => 0), "cls" + Math.random().toString(36).slice(2, 8)));
+  const net = (navigator.connection && navigator.connection.effectiveType) ? navigator.connection.effectiveType : "bilinmiyor";
+  const errTxt = Object.keys(errs).length ? Object.entries(errs).map(([k, v]) => k + ": " + v).join(", ") : "yok";
+  const yes = v => v ? "GEÇTİ ✓" : "KALDI ✗";
+  const lines = [
+    "BİLİNÇ SİZ MİSİNİZ? · CANLI OYLAMA YÜK TESTİ RAPORU",
+    "Tarih: " + started.toLocaleString("tr-TR") + (DEMO ? "  (DEMO MODU – gerçek sunucu değil)" : ""),
+    "Site: " + siteUrl() + " · Test oturumu: " + sess,
+    "Test cihazı ağı: " + net,
+    "",
+    "1) YÜK",
+    "Sanal katılımcı: " + N + " · yayılma süresi: " + ramp + " sn",
+    "Başarılı kayıt: " + ok + " / " + N + " (%" + (Math.round(ok * 1000 / N) / 10).toLocaleString("tr-TR") + ")",
+    "Hatalı/başarısız: " + (N - ok) + " (" + errTxt + ")",
+    "Toplam test süresi: " + (Math.round(total / 100) / 10).toLocaleString("tr-TR") + " sn",
+    "En yüksek anlık hız: " + peak + " oy/sn",
+    "",
+    "2) YANIT SÜRESİ (oy gönderimi → sunucu onayı)",
+    "Ortanca (p50): " + ms(q(lat, .5)) + " · p95: " + ms(q(lat, .95)) + " · en kötü: " + ms(lat.length ? Math.max(...lat) : 0),
+    "",
+    "3) SONUÇ DOĞRULUĞU",
+    "Gönderilen ve sayılan dağılımlar birebir aynı: " + yes(correct),
+    "Tüm oyların sonuç akışına yansıması: " + (seen >= 0 ? "GEÇTİ ✓" : "30 sn içinde tamamlanmadı ✗"),
+    "",
+    "4) GÜVENLİK KURALLARI",
+    "Aynı cihazdan ikinci oy reddedildi: " + yes(dupOk),
+    "Geçersiz cevap değeri reddedildi: " + yes(badOk),
+    "Eksik cevaplı form reddedildi: " + yes(lenOk),
+    "Anket kapalıyken oy reddedildi: " + yes(closedOk),
+    "",
+    "Not: Sunum ekranındaki sayacın " + (ok + 1) + " değerine ulaştığını ayrıca gözle doğrulayın.",
+    "Gerçek etkinlikten önce panelden 'Sayaçları sıfırla' ile yeni oturum açın.",
+  ];
+  out.textContent = lines.join("\n"); out.hidden = false; $("lt-copy").hidden = false;
+  P.textContent = "Test tamamlandı.";
+}
+
 function alertErr(e) { console.warn(e); $("p-status").textContent = "⚠ Değişiklik kaydedilemedi (yetki veya bağlantı)"; }
 
 // ================== YÖNLENDİRME ==================
@@ -2813,7 +2917,7 @@ function subscribeRes() {
   if (unsubRes && resSession === curCfg.session) return;
   if (unsubRes) unsubRes();
   resSession = curCfg.session;
-  unsubRes = store.onResponses(curCfg.session, list => { RES = list; if (view() === "ekran") renderScreen(); if (view() === "panel") renderPanel(); });
+  unsubRes = store.onResponses(curCfg.session, list => { RES = list; scheduleRender(); });
 }
 
 (async () => {

@@ -138,6 +138,15 @@ button{font:inherit;cursor:pointer}
 .qr-meta b{display:inline-block;min-width:6.5vw;padding:.4vh 1vw;margin-right:.6vw;border-radius:99px;background:var(--red);font-size:2.4vw;font-variant-numeric:tabular-nums}
 .limits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 12px}
 .limits span{color:var(--mut);font-weight:700;font-size:13px}
+.limrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;margin:0 0 10px;padding:12px;border-radius:14px;background:rgba(4,14,52,.5)}
+.limrow>b{grid-column:1/-1;font-size:15px;font-weight:800}
+.seg{display:flex;gap:6px}
+.seg button{min-height:46px;padding:6px 12px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font-weight:800;font-size:14px;white-space:nowrap}
+.seg button.sel{background:var(--red);border-color:var(--red);color:#fff}
+.limrow label{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.limrow label .fld{margin:0;width:84px;min-height:46px;text-align:center}
+.limrow label.off{opacity:.3;pointer-events:none}
+.limrow label span{color:var(--mut);font-weight:700;font-size:13px}
 .netbar{position:fixed;left:50%;top:1.2vh;transform:translateX(-50%);z-index:45;padding:.5vh 1.2vw;border-radius:99px;background:#f5b301;color:#1a1300;font-weight:800;font-size:1vw;box-shadow:0 .6vh 2vh rgba(0,0,0,.35);white-space:nowrap}
 .empty{height:100%;display:grid;place-items:center;text-align:center;color:var(--mut);font-weight:700;font-size:1.8vw}
 </style>
@@ -194,13 +203,16 @@ button{font:inherit;cursor:pointer}
     <div class="pc-card">
       <h2>ANKET DURUMU</h2>
       <div class="status" id="p-status">—</div>
-      <div class="limits"><label><span>Süre (saniye)</span><input class="fld" id="p-dur" type="number" inputmode="numeric" min="30" max="900" value="120" style="margin:4px 0 0"></label><label><span>Kişi sınırı (kontenjan)</span><input class="fld" id="p-cap" type="number" inputmode="numeric" min="10" max="5000" value="550" style="margin:4px 0 0"></label></div>
+      <div class="limrow"><b>Açılış anketi süresi</b><div class="seg" data-seg="A"><button type="button" data-m="0">⏱ Süreli</button><button type="button" data-m="1">✋ Manuel</button></div><label id="p-lA"><input class="fld" id="p-durA" type="number" inputmode="decimal" min="0.5" max="15" step="0.5" value="2"><span>dakika</span></label></div>
+      <div class="limrow"><b>Kapanış anketi süresi</b><div class="seg" data-seg="K"><button type="button" data-m="0">⏱ Süreli</button><button type="button" data-m="1">✋ Manuel</button></div><label id="p-lK"><input class="fld" id="p-durK" type="number" inputmode="decimal" min="0.5" max="15" step="0.5" value="3"><span>dakika</span></label></div>
+      <div class="limits"><label><span>Kişi sınırı (her anket için)</span><input class="fld" id="p-cap" type="number" inputmode="numeric" min="10" max="5000" value="550" style="margin:4px 0 0"></label><div></div></div>
       <div class="btns">
         <button class="pb go" data-phase="acilis">▶ Açılış anketini başlat</button>
         <button class="pb go" data-phase="kapanis">▶ Kapanış anketini başlat</button>
         <button class="pb stop" data-phase="kapali" style="grid-column:1/-1">■ Anketi durdur</button>
+        <button class="pb" id="p-nolim" hidden style="grid-column:1/-1">✋ Süreyi kaldır (manuele al)</button>
       </div>
-      <p class="note">Süre dolunca ya da kişi sınırına ulaşılınca anket kendiliğinden kapanır ve sonuçlar sunum ekranında otomatik açılır. Bu paneli test süresince açık tutun. Bir anketi başlatmak diğerini kapatır.</p>
+      <p class="note">Süreli modda süre dolunca ya da kişi sınırına ulaşılınca anket kendiliğinden kapanır ve sonuçlar sunum ekranında otomatik açılır. Manuel modda anket siz "Anketi durdur"a basana kadar açık kalır (kişi sınırı yine geçerli). Bu ayarlar bütün yönetici cihazlarında ortaktır. Anket süresince bu paneli açık tutun. Bir anketi başlatmak diğerini kapatır.</p>
     </div>
     <div class="pc-card">
       <h2>YANIT SAYISI</h2>
@@ -2589,9 +2601,9 @@ const pctTxt = p => "%" + p.toLocaleString("tr-TR", { maximumFractionDigits: 1 }
 
 // ================== VERİ KATMANI ==================
 const DEMO = !FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.startsWith("BURAYA");
-const DEFAULT_CFG = { phase: "kapali", session: "s1", screen: { mode: "qr", q: "all" }, startedAt: 0, dur: 120, cap: 550 };
+const DEFAULT_CFG = { phase: "kapali", session: "s1", screen: { mode: "qr", q: "all" }, startedAt: 0, dur: 120, cap: 550, manual: false };
 const isOpen = c => c.phase === "acilis" || c.phase === "kapanis";
-const leftMs = c => (c.startedAt ? c.startedAt + (c.dur || 120) * 1000 - Date.now() : Infinity);
+const leftMs = c => (c.manual ? Infinity : c.startedAt ? c.startedAt + (c.dur || 120) * 1000 - Date.now() : Infinity);
 const mmss = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); };
 let store;
 
@@ -2687,7 +2699,7 @@ function renderSurvey() {
   if (A.phase === ph + cfg.session) { bar.hidden = false; return; } // zaten açık, yanıtlar korunur
   A.phase = ph + cfg.session;
   const sv = SURVEYS[ph]; A.ans = sv.qs.map(() => null);
-  let h = '<div class="head"><span class="pill"><span class="dot"></span>' + sv.title.toUpperCase() + ' AÇIK · <span id="a-left">' + mmss(leftMs(cfg)) + '</span></span><h1>Hekime mi, ChatGPT\'ye mi?</h1><p>' + sv.qs.length + ' soru · yaklaşık ' + (sv.mins || 1) + ' dakika · tamamen anonim</p><p class="consent">Katılım gönüllüdür. Yanıtlarınız anonimdir; isim, telefon veya kimlik bilgisi istenmez. Sonuçlar toplu olarak paylaşılacak ve bilimsel amaçla kullanılabilir.</p></div>';
+  let h = '<div class="head"><span class="pill"><span class="dot"></span>' + sv.title.toLocaleUpperCase("tr-TR") + ' AÇIK<span id="a-left">' + (Number.isFinite(leftMs(cfg)) ? ' · ' + mmss(leftMs(cfg)) : '') + '</span></span><h1>Hekime mi, ChatGPT\'ye mi?</h1><p>' + sv.qs.length + ' soru · yaklaşık ' + (sv.mins || 1) + ' dakika · tamamen anonim</p><p class="consent">Katılım gönüllüdür. Yanıtlarınız anonimdir; isim, telefon veya kimlik bilgisi istenmez. Sonuçlar toplu olarak paylaşılacak ve bilimsel amaçla kullanılabilir.</p></div>';
   sv.qs.forEach((q, i) => {
     h += '<div class="q" id="q' + i + '"><div class="n">SORU ' + (i + 1) + ' / ' + sv.qs.length + (q.sec ? ' · ' + q.sec : '') + '</div><h2>' + q.t + '</h2>';
     if (q.scale) {
@@ -2851,7 +2863,7 @@ let panelReady = false, resetArm = 0;
 function renderPanel() {
   const cfg = curCfg, sc = cfg.screen || DEFAULT_CFG.screen;
   const st = { kapali: "Anket kapalı", acilis: "Açılış anketi açık", kapanis: "Kapanış anketi açık" }[cfg.phase] || "—";
-  $("p-status").textContent = st + (isOpen(cfg) ? " · " + mmss(leftMs(cfg)) + " · " + fmt(Math.min(rawCount(cfg.phase), +cfg.cap || 1e9)) + " / " + fmt(+cfg.cap || 0) : "");
+  $("p-status").textContent = st + (isOpen(cfg) ? " · " + (cfg.manual ? "süresiz (manuel)" : mmss(leftMs(cfg))) + " · " + fmt(Math.min(rawCount(cfg.phase), +cfg.cap || 1e9)) + " / " + fmt(+cfg.cap || 0) : "");
   if (cfg.phase !== "kapali") $("p-status").insertAdjacentHTML("afterbegin", '<span class="dot"></span>');
   document.querySelectorAll("[data-phase]").forEach(b => b.disabled = b.dataset.phase === cfg.phase);
   document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("sel", b.dataset.mode === sc.mode));
@@ -2863,14 +2875,15 @@ function renderPanel() {
   $("p-na").textContent = fmt(tally("acilis").total); $("p-nk").textContent = fmt(tally("kapanis").total);
   $("p-elink").textContent = siteUrl() + "#" + SCREEN_HASH;
   $("p-sess").textContent = "Aktif oturum: " + cfg.session;
+  $("p-nolim").hidden = !(isOpen(cfg) && !cfg.manual);
 }
 document.querySelectorAll("[data-phase]").forEach(b => b.addEventListener("click", () => {
   const ph = b.dataset.phase;
-  if (ph === "kapali") { store.setConfig({ phase: "kapali" }).catch(alertErr); return; }
-  const dur = Math.max(30, Math.min(900, Math.round(+$("p-dur").value || 120))), cap = Math.max(10, Math.min(5000, Math.round(+$("p-cap").value || 550)));
-  try { localStorage.setItem("bilinc-lim", JSON.stringify({ dur, cap })); } catch (e) {}
+  if (ph === "kapali") { const was = curCfg.phase; store.setConfig(isOpen(curCfg) ? { phase: "kapali", screen: { mode: was, q: "all" } } : { phase: "kapali" }).catch(alertErr); return; }
+  const L = readLim(), man = ph === "acilis" ? L.manA : L.manK;
+  const dur = man ? 86400 : Math.round((ph === "acilis" ? L.durA : L.durK) * 60);
   autoClosing = false;
-  store.startPhase(ph, dur, cap, { screen: { mode: "qr", q: "all" } }).catch(alertErr);
+  store.startPhase(ph, dur, L.cap, { manual: man, screen: { mode: "qr", q: "all" } }).catch(alertErr);
 }));
 document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => store.setConfig({ screen: { mode: b.dataset.mode, q: "all" } }).catch(alertErr)));
 $("p-chips").addEventListener("click", e => { const c = e.target.closest("[data-q]"); if (!c) return; const sc = curCfg.screen || {}; store.setConfig({ screen: { mode: sc.mode, q: c.dataset.q === "all" ? "all" : +c.dataset.q } }).catch(alertErr); });
@@ -2916,7 +2929,7 @@ async function runLoadTest() {
   const P = $("lt-prog"), out = $("lt-out"); out.hidden = true; $("lt-copy").hidden = true;
   const started = new Date(), sess = "test-" + Date.now().toString(36);
   P.textContent = "Test oturumu açılıyor…";
-  await store.startPhase("acilis", Math.ceil(ramp) + 90, N + 10, { session: sess, screen: { mode: "acilis", q: "all" } });
+  await store.startPhase("acilis", Math.ceil(ramp) + 90, N + 10, { manual: false, session: sess, screen: { mode: "acilis", q: "all" } });
   if (await waitFor(() => curCfg.session === sess && curCfg.phase === "acilis", 15000) < 0) throw { message: "Oturum açılamadı" };
   const sv = SURVEYS.acilis, exp = sv.qs.map(qq => new Array(nOpts(qq)).fill(0));
   const lat = [], errs = {}, doneAt = []; let ok = 0, done = 0;
@@ -2985,14 +2998,41 @@ function alertErr(e) { console.warn(e); $("p-status").textContent = "⚠ Değiş
 
 // ================== SAYAÇ + OTOMATİK KAPANIŞ ==================
 let autoClosing = false, wasOver = false;
-try { const l = JSON.parse(localStorage.getItem("bilinc-lim") || "null"); if (l) { $("p-dur").value = l.dur; $("p-cap").value = l.cap; } } catch (e) {}
+// ---- süre ayarları: açılış/kapanış ayrı, süreli ya da manuel; bütün yönetici cihazlarında ortak (config.lim)
+const LIM_DEF = { durA: 2, durK: 3, manA: true, manK: false, cap: 550 };
+const clampMin = v => Math.max(0.5, Math.min(15, Math.round((+v || 0) * 2) / 2 || 2));
+function readLim() {
+  return { durA: clampMin($("p-durA").value), durK: clampMin($("p-durK").value), manA: $("p-lA").classList.contains("off"), manK: $("p-lK").classList.contains("off"), cap: Math.max(10, Math.min(5000, Math.round(+$("p-cap").value || 550))) };
+}
+function applyLim(l) {
+  if (!l) return; const a = document.activeElement;
+  if (a !== $("p-durA") && l.durA) $("p-durA").value = l.durA;
+  if (a !== $("p-durK") && l.durK) $("p-durK").value = l.durK;
+  if (a !== $("p-cap") && l.cap) $("p-cap").value = l.cap;
+  [["A", !!l.manA], ["K", !!l.manK]].forEach(([k, man]) => {
+    $("p-l" + k).classList.toggle("off", man);
+    document.querySelectorAll('[data-seg="' + k + '"] button').forEach(b => b.classList.toggle("sel", (b.dataset.m === "1") === man));
+  });
+}
+function saveLim() {
+  const L = readLim(); applyLim(L);
+  try { localStorage.setItem("bilinc-lim2", JSON.stringify(L)); } catch (e) {}
+  if (panelReady) store.setConfig({ lim: L }).catch(alertErr);
+}
+document.querySelectorAll("[data-seg] button").forEach(b => b.addEventListener("click", () => {
+  const k = b.parentNode.dataset.seg; $("p-l" + k).classList.toggle("off", b.dataset.m === "1"); saveLim();
+}));
+["p-durA", "p-durK", "p-cap"].forEach(id => $(id).addEventListener("change", saveLim));
+$("p-nolim").addEventListener("click", () => { if (isOpen(curCfg)) store.setConfig({ manual: true, dur: 86400 }).catch(alertErr); });
+try { applyLim(Object.assign({}, LIM_DEF, JSON.parse(localStorage.getItem("bilinc-lim2") || "null") || {})); } catch (e) { applyLim(LIM_DEF); }
 setInterval(() => {
   const cfg = curCfg, v = view(), open = isOpen(cfg), left = leftMs(cfg);
   const over = open && (left <= 0 || rawCount(cfg.phase) >= (+cfg.cap || Infinity));
-  if (v === "anket") { const el = $("a-left"); if (el) el.textContent = mmss(left); if (open && left <= 0 && A.phase) renderSurvey(); }
+  if (v === "anket") { const el = $("a-left"); if (el) el.textContent = Number.isFinite(left) ? " · " + mmss(left) : ""; if (open && left <= 0 && A.phase) renderSurvey(); }
   if (v === "ekran") {
-    const m = $("e-meta"); if (m) m.innerHTML = open && !over ? "<b>" + mmss(left) + "</b>kalan süre" : "";
-    $("e-sub").textContent = open && !over ? "Kalan süre " + mmss(left) : "Hekime mi, ChatGPT'ye mi?";
+    const fin = Number.isFinite(left);
+    const m = $("e-meta"); if (m) m.innerHTML = open && !over ? (fin ? "<b>" + mmss(left) + "</b>kalan süre" : "<b>AÇIK</b>oylama sürüyor") : "";
+    $("e-sub").textContent = open && !over ? (fin ? "Kalan süre " + mmss(left) : "Oylama sürüyor") : "Hekime mi, ChatGPT'ye mi?";
     if (over !== wasOver) { wasOver = over; lastLayout = ""; renderScreen(); }
   }
   if (v === "panel") {
@@ -3019,7 +3059,7 @@ function saveCache() {
     cacheTimer = null;
     try {
       const c = curCfg;
-      const data = { savedAt: Date.now(), cfg: { phase: c.phase, session: c.session, screen: c.screen, startedAt: c.startedAt || 0, dur: c.dur, cap: c.cap }, res: RES.map(r => ({ phase: r.phase, a: r.a, t: Number.isFinite(r.t) ? r.t : null })) };
+      const data = { savedAt: Date.now(), cfg: { phase: c.phase, session: c.session, screen: c.screen, startedAt: c.startedAt || 0, dur: c.dur, cap: c.cap, manual: !!c.manual }, res: RES.map(r => ({ phase: r.phase, a: r.a, t: Number.isFinite(r.t) ? r.t : null })) };
       localStorage.setItem(CACHE_KEY, JSON.stringify(data)); NET.savedAt = data.savedAt;
     } catch (e) {}
   }, 1500);
@@ -3090,6 +3130,7 @@ function subscribeRes() {
     if (view() === "panel") { renderPanel(); subscribeRes(); }
   });
   store.onConfig(cfg => {
+    if (cfg.lim && view() === "panel") applyLim(cfg.lim);
     const sessChanged = cfg.session !== curCfg.session; curCfg = cfg;
     if (sessChanged && NET.seeded) { NET.seeded = false; }
     if (NET.live) saveCache();

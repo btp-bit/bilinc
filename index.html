@@ -37,18 +37,18 @@ button{font:inherit;cursor:pointer}
 .consent{margin:12px auto 0!important;max-width:520px;font-size:12.5px!important;line-height:1.45;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
 .plogo{display:block;height:64px;width:auto;margin:6px auto 10px}
 .q{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 16px 16px;margin:0 0 14px;transition:border-color .2s}
-.q.done{border-color:rgba(227,38,46,.55)}
+.q.done{border-color:rgba(34,197,94,.6)}
 .q .n{font-size:12px;font-weight:800;color:var(--red);letter-spacing:.04em}
 .q h2{font-size:17.5px;line-height:1.35;margin:4px 0 12px;font-weight:700}
 .opts{display:grid;gap:8px}
 .opt{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);background:rgba(4,14,52,.45);color:var(--ink);font-weight:600;font-size:16px;text-align:left}
 .opt i{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--mut)}
-.opt[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.opt[aria-pressed=true]{background:#16a34a;border-color:#16a34a;color:#fff}
 .opt[aria-pressed=true] i{border-color:#fff;background:radial-gradient(circle,#fff 38%,transparent 42%)}
 .opt:focus-visible,.sc:focus-visible,.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .scale{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .sc{min-height:54px;border-radius:12px;border:1.5px solid var(--line);background:rgba(4,14,52,.45);color:var(--ink);font-weight:800;font-size:20px}
-.sc[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.sc[aria-pressed=true]{background:#16a34a;border-color:#16a34a;color:#fff}
 .ends{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mut);font-weight:600;margin-top:6px}
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(3,11,46,.92) 30%)}
 .bar .in{max-width:620px;margin:0 auto;display:flex;gap:12px;align-items:center}
@@ -107,6 +107,19 @@ button{font:inherit;cursor:pointer}
 .row .vc{color:var(--mut);font-weight:600}
 .correct .lb:after{content:"DOĞRU CEVAP";margin-left:.8vw;padding:.15vw .6vw;border-radius:99px;background:#16a34a;color:#fff;font-size:.7em;font-weight:800;vertical-align:middle}
 .e-plogo{height:9vh;width:auto;flex:none;opacity:.95}
+/* tek bilgi sorusu ekranı (kahve / uydurma kaynak) */
+.kq{height:100%;padding:2.2vw 2.8vw}
+.kq h3{font-size:2.5vw;margin:0 0 1vh}
+.kq-ans{font-size:1.4vw;font-weight:800;color:var(--mut);margin-bottom:2vh}
+.kq-ans b{color:#fff;background:#16a34a;padding:.2vw 1vw;border-radius:99px;margin-left:.5vw}
+.kq-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3vw;flex:1;min-height:0}
+.kq-col{display:flex;flex-direction:column;min-height:0;background:rgba(4,14,52,.45);border:1px solid var(--line);border-radius:1.2vw;padding:1.6vw 2vw;transition:opacity .4s}
+.kq-col.empty-col{opacity:.4}
+.kq-col h4{margin:0;font-size:1.5vw;color:var(--mut);font-weight:800;letter-spacing:.04em}
+.kq-big{font-size:5.2vw;font-weight:900;line-height:1.05;color:#4ade80;margin:.6vh 0 0;font-variant-numeric:tabular-nums}
+.kq-col>span{font-size:1.15vw;color:var(--mut);font-weight:700;margin-bottom:1vh}
+.kq .row .lb{font-size:1.5vw}.kq .row .pc{font-size:2vw}.kq .row .tr{height:2vh}
+.kq-delta{text-align:center;font-weight:900;font-size:1.9vw;margin-top:1.8vh;min-height:2.6vw}
 .lead .lb:after{content:"ÖNDE";margin-left:.8vw;padding:.15vw .6vw;border-radius:99px;background:var(--red);color:#fff;font-size:.7em;font-weight:800;vertical-align:middle}
 /* tek soru (büyük) */
 .solo{height:100%;padding:2vw 2.6vw}
@@ -225,6 +238,8 @@ button{font:inherit;cursor:pointer}
         <button class="pb" data-mode="acilis">Açılış sonuçları</button>
         <button class="pb" data-mode="kapanis">Kapanış sonuçları</button>
         <button class="pb" data-mode="karsilastir">Önce / Sonra</button>
+        <button class="pb" data-mode="q-kahve">Soru: Sütlü kahve</button>
+        <button class="pb" data-mode="q-kaynak">Soru: Uydurma kaynak</button>
       </div>
       <div class="chips" id="p-chips"></div>
       <div class="lnk">Ekran adresi: <code id="p-elink"></code></div>
@@ -2582,11 +2597,12 @@ const SURVEYS = {
   ]},
   kapanis: { title: "Kapanış Anketi", mins: 1, qs: [
     Q_GUVEN, Q_UYGULA, Q_KAHVE, Q_KAYNAK,
-    { sec: "DAVRANIŞ NİYETİ", t: "Bundan sonra yapay zekâyı sağlık konusunda öncelikle hangi amaçla kullanmayı düşünürsünüz?", s: "Öncelikli kullanım amacı", o: ["Tıbbi terimleri anlamak", "Hekim randevusuna hazırlanmak", "Tanı veya ilaç önerisi almak", "Sağlık amacıyla kullanmayı düşünmüyorum"], short: ["Terimleri anlamak", "Randevuya hazırlık", "Tanı / ilaç önerisi", "Kullanmayı düşünmüyor"] },
+    { sec: "DAVRANIŞ NİYETİ", t: "Bundan sonra yapay zekâyı sağlık konusunda öncelikle hangi amaçla kullanmayı düşünürsünüz?", s: "Öncelikli kullanım amacı", o: ["Tıbbi terimleri anlamak ve doktor randevusuna hazırlanmak", "Doktora gitmem gerekip gerekmediğini anlamak", "Olası bir tanı veya tedavi önerisi almak", "Sağlık için kullanmayı düşünmüyorum"], short: ["Terimler ve randevu hazırlığı", "Doktora gitmeli miyim?", "Tanı / tedavi önerisi", "Kullanmayı düşünmüyor"] },
     { sec: "DEĞERLENDİRME", likert: true, t: "“Bu sunum, yapay zekâyı sağlık amacıyla daha güvenli kullanmama yardımcı oldu.”", s: "Sunumun katkısı", o: LIKERT, short: LIKERT_S },
   ]},
 };
-const PAIRS = [[4, 0], [5, 1], [6, 2], [7, 3]]; // önce/sonra: açılış soru index -> kapanış soru index
+const PAIRS = [[4, 0], [5, 1], [6, 2], [7, 3]];
+const KQ = { "q-kahve": { q: Q_KAHVE, ia: 6, ik: 2 }, "q-kaynak": { q: Q_KAYNAK, ia: 7, ik: 3 } }; // tek bilgi sorusu ekranları // önce/sonra: açılış soru index -> kapanış soru index
 const COLORS = ["#e3262e", "#3b82f6", "#f5b301", "#22c55e", "#a855f7"];
 const SCALE_COLORS = ["#7f1d1d", "#c2410c", "#eab308", "#65a30d", "#16a34a"];
 const LIKERT_COLORS = ["#dc2626", "#f97316", "#94a3b8", "#4ade80", "#16a34a"];
@@ -2677,9 +2693,11 @@ function renderSurvey() {
   const shownMode = (cfg.screen || {}).mode;
   if (ph !== "acilis" && ph !== "kapanis") {
     bar.hidden = true; A.phase = null;
-    if ((shownMode === "acilis" || shownMode === "kapanis" || shownMode === "karsilastir") && !hasVoted(cfg.session, shownMode === "karsilastir" ? "kapanis" : shownMode)) {
+    const resMode = ["acilis", "kapanis", "karsilastir", "q-kahve", "q-kaynak"].includes(shownMode);
+    const votedShown = shownMode === "acilis" || shownMode === "kapanis" ? hasVoted(cfg.session, shownMode) : shownMode === "karsilastir" ? hasVoted(cfg.session, "kapanis") : (hasVoted(cfg.session, "acilis") || hasVoted(cfg.session, "kapanis"));
+    if (resMode && !votedShown) {
       body.innerHTML = '<div class="state"><div class="big-ic" style="background:var(--red);color:#fff">⏱</div><h2>Anket sona erdi</h2><p>Katılımınız için teşekkürler. Sonuçlar sahnedeki ekranda.</p></div>';
-    } else if (shownMode === "acilis" || shownMode === "kapanis" || shownMode === "karsilastir") {
+    } else if (resMode) {
       body.innerHTML = '<div class="state"><div class="big-ic" style="background:var(--ok);color:#03210f">✓</div><h2>Teşekkürler!</h2><p>Yanıtlarınız kaydedildi. Sonuçlar sahnedeki ekranda.</p></div>';
     } else {
       body.innerHTML = '<div class="state"><div class="wait"><span></span><span></span><span></span></div><h2>Anket şu an kapalı</h2><p>Bu sayfayı açık bırakın. Anket başladığında sorular burada otomatik olarak açılacak.</p></div>';
@@ -2779,7 +2797,7 @@ function renderScreen() {
   // üst bilgi
   const showPh = sc.mode === "kapanis" ? "kapanis" : sc.mode === "acilis" ? "acilis" : (open ? cfg.phase : "acilis");
   $("e-live").style.visibility = open && !autoEnd && !netProblem() ? "visible" : "hidden";
-  $("e-h").textContent = sc.mode === "qr" ? (open ? SURVEYS[cfg.phase].title + " açık" : "Canlı Salon Oylaması") : sc.mode === "karsilastir" ? "Önce / Sonra: Fikirler değişti mi?" : SURVEYS[showPh].title + " sonuçları";
+  $("e-h").textContent = sc.mode === "qr" ? (open ? SURVEYS[cfg.phase].title + " açık" : "Canlı Salon Oylaması") : sc.mode === "karsilastir" ? "Önce / Sonra: Fikirler değişti mi?" : KQ[sc.mode] ? "Bilgi sorusu: " + KQ[sc.mode].q.s : SURVEYS[showPh].title + " sonuçları";
   const cqr = $("e-cqr"); cqr.style.display = (open && !autoEnd && sc.mode !== "qr") ? "block" : "none";
   // düzen
   const layout = sc.mode + "|" + sc.q;
@@ -2787,6 +2805,11 @@ function renderScreen() {
     lastLayout = layout;
     if (sc.mode === "qr") {
       main.innerHTML = '<div class="e-qr"><img class="logo" alt="Bilinç Siz misiniz?" src="' + document.querySelector(".logo").src + '"><div><div class="qrbox">' + qrSvg(siteUrl()) + '</div><div class="qr-cap"><b>Telefon kameranızla okutun</b><span>' + siteUrl().replace(/^https?:\/\//, "") + '</span></div><div class="qr-meta" id="e-meta"></div></div></div>';
+    } else if (KQ[sc.mode]) {
+      const q = KQ[sc.mode].q;
+      const col = k => '<div class="kq-col" data-kc="' + k + '"><h4>' + (k === "a" ? "AÇILIŞ ANKETİ" : "KAPANIŞ ANKETİ") + '</h4><div class="kq-big" data-kb="' + k + '">—</div><span>doğru cevap verdi</span><div class="rows">' +
+        q.o.map((o, v) => '<div class="row' + (q.know === v ? ' correct' : '') + '" data-kr="' + k + "_" + v + '"><div class="lb">' + o + '</div><div class="pc">%0</div><div class="tr"><div class="fl" style="background:' + optColor(q, v) + '"></div></div></div>').join("") + '</div></div>';
+      main.innerHTML = '<div class="card kq"><h3>' + q.t + '</h3><div class="kq-ans">Doğru cevap:<b>' + q.o[q.know] + '</b></div><div class="kq-cols">' + col("a") + col("k") + '</div><div class="kq-delta" data-kd></div></div>';
     } else if (sc.mode === "karsilastir") {
       main.innerHTML = '<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)">' + PAIRS.map(([ia, ik], pi) => {
         const q = SURVEYS.acilis.qs[ia];
@@ -2815,6 +2838,19 @@ function renderScreen() {
       });
       const av = main.querySelector('[data-avg="' + sc.mode + qi + '"]'); if (av) { const qq = SURVEYS[sc.mode].qs[qi]; av.textContent = !tot ? "—" : qq.know !== undefined ? "Doğru cevap oranı " + pctTxt(pct(c[qq.know], tot)) : qq.likert ? "Ortalama " + avgTxt(avgOf(c)) + " / 5 · Katılıyorum " + pctTxt(agreePct(c)) : "Ortalama " + avgTxt(avgOf(c)) + " / 5"; }
     });
+  } else if (KQ[sc.mode]) {
+    const { q, ia, ik } = KQ[sc.mode], sums = {};
+    [["a", ta.qs[ia]], ["k", tk.qs[ik]]].forEach(([k, c]) => {
+      const tot = c.reduce((x, y) => x + y, 0); sums[k] = tot ? pct(c[q.know], tot) : null;
+      c.forEach((v, oi) => { const row = main.querySelector('[data-kr="' + k + "_" + oi + '"]'); if (!row) return; const p = pct(v, tot); row.querySelector(".fl").style.width = p + "%"; row.querySelector(".pc").textContent = pctTxt(p); });
+      const big = main.querySelector('[data-kb="' + k + '"]'); if (big) big.textContent = tot ? pctTxt(sums[k]) : "—";
+      const cl = main.querySelector('[data-kc="' + k + '"]'); if (cl) cl.classList.toggle("empty-col", !tot);
+    });
+    const kd = main.querySelector("[data-kd]");
+    if (kd) {
+      if (sums.a !== null && sums.k !== null) { const d = Math.round(sums.k - sums.a); kd.textContent = d > 0 ? "▲ Doğru cevap oranı " + d + " puan arttı" : d < 0 ? "▼ Doğru cevap oranı " + (-d) + " puan azaldı" : "Doğru cevap oranı değişmedi"; kd.style.color = d > 0 ? "#4ade80" : d < 0 ? "#ff6b70" : "var(--mut)"; }
+      else kd.textContent = "";
+    }
   } else if (sc.mode === "karsilastir") {
     PAIRS.forEach(([ia, ik], pi) => {
       const ca = ta.qs[ia], ck = tk.qs[ik], sa = ca.reduce((a, b) => a + b, 0), sk = ck.reduce((a, b) => a + b, 0);
